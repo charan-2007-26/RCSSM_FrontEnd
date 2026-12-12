@@ -53,7 +53,6 @@ async function fetchAllStudents() {
     }
 }
 
-// 2. SEARCH BY ID -> @GetMapping("/getID/{id}")
 async function searchStudentById() {
     const id = searchIdInput.value.trim();
     if (!id) {
@@ -62,18 +61,32 @@ async function searchStudentById() {
     }
 
     try {
-        const response = await fetch(`${BASE_URL}/getID/${id}`);
-        if (!response.ok) throw new Error(`Student not found`);
-        
+        const response = await fetch(`${BASE_URL}/getID/${encodeURIComponent(id)}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
         const text = await response.text();
-        if (!text) {
+        if (!text.trim()) {
             renderTable([]);
             showStatus(`No student found with ID ${id}.`, "error");
             return;
         }
 
-        const student = JSON.parse(text);
-        renderTable([student]);
+        const parsed = JSON.parse(text);
+        const rawRecord = parsed?.data ?? parsed?.student ?? parsed;
+        const rows = Array.isArray(rawRecord)
+            ? rawRecord
+            : rawRecord && typeof rawRecord === "object"
+              ? [rawRecord]
+              : [];
+
+        if (rows.length === 0) {
+            renderTable([]);
+            showStatus(`No student found with ID ${id}.`, "error");
+            return;
+        }
+
+        renderTable(rows);
+        showStatus(`Found student with ID ${id}.`, "success");
     } catch (error) {
         console.error("Search error:", error);
         renderTable([]);
